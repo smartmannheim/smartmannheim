@@ -4,6 +4,8 @@
 
 A Home Assistant integration for the public [Smart City Mannheim](https://smartmannheim.de/) data platform — climate stations, pollen forecast, air quality and the official DWD weather station, all directly in your smart home.
 
+> **Note:** This is an independent, community-maintained project. It is not affiliated with, endorsed by or supported by Smart City Mannheim GmbH, the City of Mannheim or MVV. For questions about the data or the API itself, please contact the operators via [smartmannheim.de](https://smartmannheim.de/).
+
 ---
 
 ## What's inside
