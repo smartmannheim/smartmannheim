@@ -372,6 +372,9 @@ def _timestamp_attr(reading: dict[str, Any] | None) -> dict[str, Any]:
     warning = reading.get("warning")
     if warning:
         out["warning"] = warning
+    # Set while the backend delivers nothing and the last value is kept.
+    if reading.get("kept_since"):
+        out["kept_since"] = reading["kept_since"]
     return out
 
 

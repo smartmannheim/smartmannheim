@@ -4,12 +4,13 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
 from .api import SensorNotFoundError, SmartMannheimClient, SmartMannheimError
 from .const import (
@@ -17,6 +18,7 @@ from .const import (
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     DWD_SERIES,
+    EXTRAS_KEEP_FOR,
     POLLEN_SERIES,
 )
 from .official import climate_interval_minutes, latest_values
@@ -150,6 +152,8 @@ class ExtrasCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.include_aqi = include_aqi
         self.include_dwd = include_dwd
         self._failing: set[str] = set()
+        # When each series last delivered a value (UTC), to expire kept ones.
+        self._good_at: dict[str, datetime] = {}
 
     def _log_failure(self, what: str, reason: str) -> None:
         """Warn once per outage of one series, not once per update."""
@@ -162,25 +166,64 @@ class ExtrasCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._failing.discard(what)
             _LOGGER.info("%s is delivering data again", what)
 
-    def _check(self, what: str, data: dict[str, Any] | None) -> dict[str, Any] | None:
-        """Log the transition into / out of "no value" for one series.
+    def _check(
+        self,
+        what: str,
+        data: dict[str, Any] | None,
+        previous: dict[str, Any] | None,
+        error: SmartMannheimError | None = None,
+        *,
+        today_only: bool = False,
+    ) -> dict[str, Any] | None:
+        """Pick the reading to publish for one series and log transitions.
 
         A backend answer of ``indicator: null`` plus ``warning.code`` is a
         valid HTTP 200, so it never raises and would otherwise turn the
-        entity ``unavailable`` without a trace in the log.
+        entity ``unavailable`` without a trace in the log. Without a value,
+        the last good reading is kept for up to `EXTRAS_KEEP_FOR`.
         """
-        if data is None:
-            self._log_failure(what, "empty response")
-            return None
-        if data.get("indicator") is None:
-            code = (data.get("warning") or {}).get("code") or "no indicator in response"
-            self._log_failure(what, code)
+        now = dt_util.utcnow()
+        if error is None and data is not None and data.get("indicator") is not None:
+            self._good_at[what] = now
+            self._log_recovery(what)
             return data
-        self._log_recovery(what)
-        return data
+        if error is not None:
+            reason = str(error)
+        elif data is None:
+            reason = "empty response"
+        else:
+            reason = (data.get("warning") or {}).get("code") or "no indicator in response"
+        kept = self._keep(what, previous, now, today_only)
+        self._log_failure(
+            what, f"{reason}; " + ("keeping last value" if kept else "no earlier value")
+        )
+        if kept is None and previous is not None and previous.get("kept_since"):
+            _LOGGER.info(
+                "%s: last value is older than %s and no longer shown", what, EXTRAS_KEEP_FOR
+            )
+        return kept if kept is not None else data
+
+    def _keep(
+        self,
+        what: str,
+        previous: dict[str, Any] | None,
+        now: datetime,
+        today_only: bool,
+    ) -> dict[str, Any] | None:
+        """The previous reading, marked as kept, if it may still be shown."""
+        if previous is None or previous.get("indicator") is None:
+            return None
+        good_at = self._good_at.get(what)
+        if good_at is None or now - good_at > EXTRAS_KEEP_FOR:
+            return None
+        if today_only and dt_util.as_local(good_at).date() != dt_util.as_local(now).date():
+            # A daily sum must not carry over into the next day.
+            return None
+        return {**previous, "kept_since": previous.get("kept_since") or now.isoformat()}
 
     async def _async_update_data(self) -> dict[str, Any]:
         sem = asyncio.Semaphore(_MAX_CONCURRENCY)
+        previous: dict[str, Any] = self.data or {}
 
         async def guarded(coro):
             async with sem:
@@ -190,34 +233,37 @@ class ExtrasCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             series: dict[str, Any],
         ) -> tuple[str, dict[str, Any] | None]:
             what = f"Pollen {series['key']}"
+            last = (previous.get("pollen") or {}).get(series["key"])
             try:
                 data = await self.client.get_pollen_indicator(series)
             except SmartMannheimError as err:
-                self._log_failure(what, str(err))
-                return series["key"], None
-            return series["key"], self._check(what, data)
+                return series["key"], self._check(what, None, last, err)
+            return series["key"], self._check(what, data, last)
 
         async def fetch_aqi(
             station: dict[str, Any], meas: dict[str, Any]
         ) -> tuple[str, str, dict[str, Any] | None]:
             what = f"AQI {station['key']}/{meas['key']}"
+            last = ((previous.get("aqi") or {}).get(station["key"]) or {}).get(meas["key"])
             try:
                 data = await self.client.get_aqi_indicator(station["entity_id"], meas)
             except SmartMannheimError as err:
-                self._log_failure(what, str(err))
-                return station["key"], meas["key"], None
-            return station["key"], meas["key"], self._check(what, data)
+                return station["key"], meas["key"], self._check(what, None, last, err)
+            return station["key"], meas["key"], self._check(what, data, last)
 
         async def fetch_dwd(
             series: dict[str, Any],
         ) -> tuple[str, dict[str, Any] | None]:
             what = f"DWD {series['key']}"
+            last = (previous.get("dwd") or {}).get(series["key"])
+            today_only = series.get("window") == "today"
             try:
                 data = await self.client.get_dwd_indicator(series)
             except SmartMannheimError as err:
-                self._log_failure(what, str(err))
-                return series["key"], None
-            return series["key"], self._check(what, data)
+                return series["key"], self._check(
+                    what, None, last, err, today_only=today_only
+                )
+            return series["key"], self._check(what, data, last, today_only=today_only)
 
         pollen_tasks = (
             [guarded(fetch_pollen(s)) for s in POLLEN_SERIES]

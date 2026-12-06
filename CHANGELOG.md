@@ -5,6 +5,16 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.6] - 2026-12-06
+### Changed
+- Pollen / AQI / DWD values are kept for up to 3 hours when the backend
+  stops delivering them, so short gaps no longer turn entities
+  `unavailable`. A kept value carries a `kept_since` attribute; after
+  3 hours the entity goes `unavailable` as before. *Niederschlag heute* is
+  never kept past midnight.
+- README: what happens when a data source stops, and where to find the
+  air-quality station directly at the Umweltbundesamt.
+
 ## [0.3.5] - 2026-12-06
 ### Fixed
 - Pollen / AQI / DWD indicators that stop delivering data now log one
