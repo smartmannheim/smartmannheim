@@ -149,6 +149,35 @@ class ExtrasCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.include_pollen = include_pollen
         self.include_aqi = include_aqi
         self.include_dwd = include_dwd
+        self._failing: set[str] = set()
+
+    def _log_failure(self, what: str, reason: str) -> None:
+        """Warn once per outage of one series, not once per update."""
+        if what not in self._failing:
+            self._failing.add(what)
+            _LOGGER.warning("%s is not delivering data: %s", what, reason)
+
+    def _log_recovery(self, what: str) -> None:
+        if what in self._failing:
+            self._failing.discard(what)
+            _LOGGER.info("%s is delivering data again", what)
+
+    def _check(self, what: str, data: dict[str, Any] | None) -> dict[str, Any] | None:
+        """Log the transition into / out of "no value" for one series.
+
+        A backend answer of ``indicator: null`` plus ``warning.code`` is a
+        valid HTTP 200, so it never raises and would otherwise turn the
+        entity ``unavailable`` without a trace in the log.
+        """
+        if data is None:
+            self._log_failure(what, "empty response")
+            return None
+        if data.get("indicator") is None:
+            code = (data.get("warning") or {}).get("code") or "no indicator in response"
+            self._log_failure(what, code)
+            return data
+        self._log_recovery(what)
+        return data
 
     async def _async_update_data(self) -> dict[str, Any]:
         sem = asyncio.Semaphore(_MAX_CONCURRENCY)
@@ -160,35 +189,35 @@ class ExtrasCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         async def fetch_pollen(
             series: dict[str, Any],
         ) -> tuple[str, dict[str, Any] | None]:
+            what = f"Pollen {series['key']}"
             try:
                 data = await self.client.get_pollen_indicator(series)
             except SmartMannheimError as err:
-                _LOGGER.debug("Pollen fetch failed %s: %s", series["key"], err)
-                data = None
-            return series["key"], data
+                self._log_failure(what, str(err))
+                return series["key"], None
+            return series["key"], self._check(what, data)
 
         async def fetch_aqi(
             station: dict[str, Any], meas: dict[str, Any]
         ) -> tuple[str, str, dict[str, Any] | None]:
+            what = f"AQI {station['key']}/{meas['key']}"
             try:
                 data = await self.client.get_aqi_indicator(station["entity_id"], meas)
             except SmartMannheimError as err:
-                _LOGGER.debug(
-                    "AQI fetch failed %s/%s: %s",
-                    station["key"], meas["key"], err,
-                )
-                data = None
-            return station["key"], meas["key"], data
+                self._log_failure(what, str(err))
+                return station["key"], meas["key"], None
+            return station["key"], meas["key"], self._check(what, data)
 
         async def fetch_dwd(
             series: dict[str, Any],
         ) -> tuple[str, dict[str, Any] | None]:
+            what = f"DWD {series['key']}"
             try:
                 data = await self.client.get_dwd_indicator(series)
             except SmartMannheimError as err:
-                _LOGGER.debug("DWD fetch failed %s: %s", series["key"], err)
-                data = None
-            return series["key"], data
+                self._log_failure(what, str(err))
+                return series["key"], None
+            return series["key"], self._check(what, data)
 
         pollen_tasks = (
             [guarded(fetch_pollen(s)) for s in POLLEN_SERIES]

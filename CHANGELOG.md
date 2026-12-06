@@ -5,6 +5,15 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+### Fixed
+- Pollen / AQI / DWD indicators that stop delivering data now log one
+  `warning` per outage instead of a `debug` message, so entities no longer
+  go `unavailable` without a trace in the log. A backend answer carrying
+  `indicator: null` and a `warning.code` (e.g. `NO_DATA_FOUND`) is a valid
+  HTTP 200 and was previously not logged at all. Recovery is logged once at
+  `info`, mirroring `ClimateCoordinator`.
+
 ## [0.3.4] - 2026-11-09
 ### Changed
 - Manifest lists the integration category
