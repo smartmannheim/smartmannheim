@@ -136,6 +136,8 @@ The device card itself uses the catalog data too — model becomes e.g. `Klimame
 | Feinstaub PM₂,₅ | µg/m³ | `pm25` |
 | Stickstoffdioxid NO₂ | µg/m³ | `nitrogen_dioxide` |
 
+The values come from the Smart City Mannheim dashboard, which takes them over from the Umweltbundesamt (UBA). If that hand-over stalls, the entities go `unavailable` after a short grace period (see [When a data source stops](#when-a-data-source-stops)). The UBA publishes the same station directly as station `DEBW098` (id `299`) in its [air data API](https://www.umweltbundesamt.de/daten/luft/luftdaten), should you want to pull it in yourself, e.g. with a RESTful sensor; components `1` (PM₁₀), `5` (NO₂) and `9` (PM₂,₅).
+
 ### DWD-Station Mannheim (single device)
 
 | Entity | Unit | Device class |
@@ -174,6 +176,10 @@ The device card itself uses the catalog data too — model becomes e.g. `Klimame
 The config and options flows show the interval for your current selection, each climate sensor exposes it as the `update_interval_min` attribute, and with more than 5 sensors a notice under **Settings → Repairs** explains the longer interval. The sensor list itself (limited to 4 calls per hour) is only fetched while you configure the integration and is cached for 15 minutes. Each Home Assistant restart or integration reload triggers one immediate update, so frequent restarts use up the hourly budget faster.
 
 **Pollen, air quality and the DWD station** come from the dashboard backends and update every **10 minutes** (`DEFAULT_SCAN_INTERVAL` in `const.py`), independent of the climate sensors. The backends only refresh every 10 minutes themselves. Turning Pollen off cuts 8 requests per cycle, AQI cuts 4, DWD cuts 5. Fan-out is capped at 4 concurrent requests.
+
+### When a data source stops
+
+If a pollen, air-quality or DWD value stops arriving (fetch error, or the backend answers without a value), the log shows **one warning per series** and one info message once it is back. The last value is **kept for up to 3 hours** (`EXTRAS_KEEP_FOR` in `const.py`), so short gaps do not disturb automations; such a value carries a `kept_since` attribute. After that the entity goes `unavailable`, so a longer outage stays visible. *Niederschlag heute* is never kept past midnight. Kept values do not survive a Home Assistant restart.
 
 ---
 

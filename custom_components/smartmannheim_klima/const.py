@@ -25,6 +25,9 @@ CONF_INCLUDE_DWD: Final = "include_dwd"
 # Pollen / AQI / DWD still come from the dashboard backends, which have no
 # documented limit and refresh every 10 minutes themselves.
 DEFAULT_SCAN_INTERVAL: Final = timedelta(minutes=10)
+# How long a pollen / AQI / DWD value is kept after the backend stops
+# delivering it: bridges short gaps, but a longer outage still shows.
+EXTRAS_KEEP_FOR: Final = timedelta(hours=3)
 REQUEST_TIMEOUT: Final = 30
 
 ISSUE_TOO_MANY_SENSORS: Final = "too_many_sensors"
