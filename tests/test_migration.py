@@ -10,7 +10,6 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.smartmannheim_klima.api import SmartMannheimError
 from custom_components.smartmannheim_klima.const import (
-    CONF_INCLUDE_AQI,
     CONF_INCLUDE_DWD,
     CONF_INCLUDE_POLLEN,
     CONF_STATIONS,
@@ -73,7 +72,7 @@ async def test_migrates_entries_and_keeps_entity_ids(hass: HomeAssistant) -> Non
         data={
             CONF_STATIONS: [PAIR, ADDRESS_ONLY, GONE],
             CONF_INCLUDE_POLLEN: True,
-            CONF_INCLUDE_AQI: False,
+            "include_aqi": False,  # left over from < 0.4.0
             CONF_INCLUDE_DWD: False,
         },
     )
@@ -90,7 +89,7 @@ async def test_migrates_entries_and_keeps_entity_ids(hass: HomeAssistant) -> Non
         # No network: fall back to the bundled snapshot.
         patch(GET_SENSORS, side_effect=SmartMannheimError("offline")),
         patch(CLIMATE_UPDATE, return_value={}),
-        patch(EXTRAS_UPDATE, return_value={"pollen": {}, "aqi": {}, "dwd": {}}),
+        patch(EXTRAS_UPDATE, return_value={"pollen": {}, "dwd": {}}),
     ):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()

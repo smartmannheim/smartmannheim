@@ -11,9 +11,6 @@ import aiohttp
 from yarl import URL
 
 from .const import (
-    AQI_ACCOUNT_ID,
-    AQI_API_BASE,
-    AQI_TOKEN,
     DWD_ACCOUNT_ID,
     DWD_API_BASE,
     DWD_TOKEN,
@@ -56,8 +53,8 @@ def _window_today() -> tuple[str, str]:
 class SmartMannheimClient:
     """Thin async wrapper around the Smart Mannheim backends.
 
-    Climate stations use the official API (plain GETs, no auth). Pollen,
-    AQI and the DWD station still use the public dashboard backends, where
+    Climate stations use the official API (plain GETs, no auth). Pollen
+    and the DWD station still use the public dashboard backends, where
     the dashboard token goes into the ``id`` query parameter.
     """
 
@@ -110,38 +107,6 @@ class SmartMannheimClient:
             "accountId": POLLEN_ACCOUNT_ID,
             "orient": "analytics",
             "timezone": "Europe/Berlin",
-        }
-        data = await self._post(url, body)
-        if not isinstance(data, list) or not data:
-            return None
-        return data[0]
-
-    async def get_aqi_indicator(
-        self, entity_id: str, measurement: dict[str, Any]
-    ) -> dict[str, Any] | None:
-        """Latest value for one UBA air-quality metric at one station."""
-        frm, to = _window_24h()
-        url = URL(f"{AQI_API_BASE}/dashboarddata").with_query(
-            {"accountId": AQI_ACCOUNT_ID, "id": AQI_TOKEN}
-        )
-        timeseries_entry = {
-            "timeSeriesId": measurement["timeseries_id"],
-            "aggregationFunction": "",
-            "gapFill": "None",
-            "displayName": measurement["display_name"],
-            measurement["digits_field"]: measurement["digits"],
-            "definitionType": "timeseries",
-        }
-        body = {
-            "timeseries": [timeseries_entry],
-            "from": frm,
-            "to": to,
-            "accountId": AQI_ACCOUNT_ID,
-            "orient": "analytics",
-            "timezone": "Europe/Berlin",
-            "dashboardTemplateTileId": measurement["tile_id"],
-            "appId": AQI_TOKEN,
-            "entityId": entity_id,
         }
         data = await self._post(url, body)
         if not isinstance(data, list) or not data:

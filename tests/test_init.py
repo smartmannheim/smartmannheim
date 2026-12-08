@@ -10,12 +10,12 @@ from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.smartmannheim_klima.const import (
-    CONF_INCLUDE_AQI,
     CONF_INCLUDE_DWD,
     CONF_INCLUDE_POLLEN,
     CONF_STATIONS,
     DOMAIN,
     DWD_DEVICE_ID,
+    ISSUE_AIR_QUALITY_REMOVED,
     ISSUE_TOO_MANY_SENSORS,
     POLLEN_DEVICE_ID,
 )
@@ -31,7 +31,7 @@ EXTRAS_UPDATE = (
     "custom_components.smartmannheim_klima.coordinator."
     "ExtrasCoordinator._async_update_data"
 )
-EXTRAS_EMPTY = {"pollen": {}, "aqi": {}, "dwd": {}}
+EXTRAS_EMPTY = {"pollen": {}, "dwd": {}}
 
 
 def _climate_data() -> dict:
@@ -62,7 +62,6 @@ def _entry(stations, **flags) -> MockConfigEntry:
         data={
             CONF_STATIONS: stations,
             CONF_INCLUDE_POLLEN: flags.get("pollen", True),
-            CONF_INCLUDE_AQI: flags.get("aqi", True),
             CONF_INCLUDE_DWD: flags.get("dwd", True),
         },
     )
@@ -144,6 +143,50 @@ async def test_setup_removes_stale_devices(hass: HomeAssistant) -> None:
     assert dev_reg.async_get_device(identifiers={(DOMAIN, location_key(thermo))})
 
 
+async def test_air_quality_device_removed_with_notice(hass: HomeAssistant) -> None:
+    """Installs from before 0.4.0 lose the air-quality device and are told why."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=DOMAIN,
+        version=2,
+        data={
+            CONF_STATIONS: [],
+            CONF_INCLUDE_POLLEN: True,
+            "include_aqi": True,  # left over from < 0.4.0
+            CONF_INCLUDE_DWD: True,
+        },
+    )
+    entry.add_to_hass(hass)
+    dev_reg = dr.async_get(hass)
+    ent_reg = er.async_get(hass)
+    device = dev_reg.async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(DOMAIN, "aqi_friedrichsring")}
+    )
+    old = ent_reg.async_get_or_create(
+        "sensor", DOMAIN, f"{DOMAIN}_aqi_friedrichsring_pm25",
+        config_entry=entry, device_id=device.id,
+    )
+    await _setup(hass, entry)
+
+    assert dev_reg.async_get_device(identifiers={(DOMAIN, "aqi_friedrichsring")}) is None
+    assert ent_reg.async_get(old.entity_id) is None
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_AIR_QUALITY_REMOVED)
+    assert issue is not None
+    assert issue.is_persistent
+
+    # Removing the integration also removes the notice.
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_AIR_QUALITY_REMOVED) is None
+
+
+async def test_no_air_quality_notice_on_fresh_install(hass: HomeAssistant) -> None:
+    entry = _entry([])
+    entry.add_to_hass(hass)
+    await _setup(hass, entry)
+    assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_AIR_QUALITY_REMOVED) is None
+
+
 async def test_extras_only(hass: HomeAssistant) -> None:
     entry = _entry([])
     entry.add_to_hass(hass)
@@ -153,11 +196,10 @@ async def test_extras_only(hass: HomeAssistant) -> None:
 
 
 async def test_dwd_precipitation_today(hass: HomeAssistant) -> None:
-    entry = _entry([], pollen=False, aqi=False)
+    entry = _entry([], pollen=False)
     entry.add_to_hass(hass)
     extras = {
         "pollen": {},
-        "aqi": {},
         "dwd": {
             "precipitation_today": {
                 "indicator": 2.44,

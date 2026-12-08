@@ -11,7 +11,6 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.smartmannheim_klima.api import SmartMannheimError
 from custom_components.smartmannheim_klima.const import (
-    CONF_INCLUDE_AQI,
     CONF_INCLUDE_DWD,
     CONF_INCLUDE_POLLEN,
     CONF_STATIONS,
@@ -144,7 +143,6 @@ def _entry(hass: HomeAssistant) -> MockConfigEntry:
         data={
             CONF_STATIONS: [sensor("0101-001-21")],
             CONF_INCLUDE_POLLEN: True,
-            CONF_INCLUDE_AQI: True,
             CONF_INCLUDE_DWD: True,
         },
     )
@@ -182,7 +180,7 @@ async def test_options_extras_toggle(hass: HomeAssistant) -> None:
     assert result["step_id"] == "extras"
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        {CONF_INCLUDE_POLLEN: False, CONF_INCLUDE_AQI: True, CONF_INCLUDE_DWD: True},
+        {CONF_INCLUDE_POLLEN: False, CONF_INCLUDE_DWD: True},
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options[CONF_INCLUDE_POLLEN] is False

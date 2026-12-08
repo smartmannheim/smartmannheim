@@ -24,7 +24,6 @@ from homeassistant.helpers.selector import (
 
 from .api import SmartMannheimClient, SmartMannheimError
 from .const import (
-    CONF_INCLUDE_AQI,
     CONF_INCLUDE_DWD,
     CONF_INCLUDE_POLLEN,
     CONF_QUERY,
@@ -47,7 +46,6 @@ _LOGGER = logging.getLogger(__name__)
 # All three extra data sources default to ON for a fresh install.
 _EXTRAS_DEFAULTS: dict[str, bool] = {
     CONF_INCLUDE_POLLEN: True,
-    CONF_INCLUDE_AQI: True,
     CONF_INCLUDE_DWD: True,
 }
 
@@ -135,9 +133,6 @@ def _extras_schema(current: dict[str, Any]) -> vol.Schema:
         {
             vol.Required(
                 CONF_INCLUDE_POLLEN, default=_default(CONF_INCLUDE_POLLEN)
-            ): BooleanSelector(),
-            vol.Required(
-                CONF_INCLUDE_AQI, default=_default(CONF_INCLUDE_AQI)
             ): BooleanSelector(),
             vol.Required(
                 CONF_INCLUDE_DWD, default=_default(CONF_INCLUDE_DWD)

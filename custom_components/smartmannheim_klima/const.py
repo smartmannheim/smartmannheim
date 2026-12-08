@@ -17,20 +17,21 @@ CONF_STATIONS: Final = "stations"
 CONF_QUERY: Final = "query"
 
 # Toggles for the three "extra" data sources discovered via the dashboard SPA.
-# All default to True so a fresh install gets pollen / AQI / DWD out of the box.
+# All default to True so a fresh install gets pollen / DWD out of the box.
 CONF_INCLUDE_POLLEN: Final = "include_pollen"
-CONF_INCLUDE_AQI: Final = "include_aqi"
 CONF_INCLUDE_DWD: Final = "include_dwd"
 
-# Pollen / AQI / DWD still come from the dashboard backends, which have no
+# Pollen / DWD still come from the dashboard backends, which have no
 # documented limit and refresh every 10 minutes themselves.
 DEFAULT_SCAN_INTERVAL: Final = timedelta(minutes=10)
-# How long a pollen / AQI / DWD value is kept after the backend stops
+# How long a pollen / DWD value is kept after the backend stops
 # delivering it: bridges short gaps, but a longer outage still shows.
 EXTRAS_KEEP_FOR: Final = timedelta(hours=3)
 REQUEST_TIMEOUT: Final = 30
 
 ISSUE_TOO_MANY_SENSORS: Final = "too_many_sensors"
+# Shown once to installs that still had the air-quality device (removed in 0.4.0).
+ISSUE_AIR_QUALITY_REMOVED: Final = "air_quality_removed"
 
 
 # --- Pollen forecast (DWD via Smart Mannheim) ---------------------------
@@ -51,29 +52,6 @@ POLLEN_SERIES: Final = (
     {"key": "rye",      "timeseries_id": "8f55eedd-f019-4fe5-9108-96f0826a18a2", "display_name": "Pollenflug Gefahrenindex (DWD), Roggen"},
     {"key": "mugwort",  "timeseries_id": "13454090-b60e-47d0-8a49-935552cb1649", "display_name": "Pollenflug Gefahrenindex (DWD), Beifuss"},
     {"key": "ragweed",  "timeseries_id": "ea8911d6-05f4-423e-b656-e7ee78385518", "display_name": "Pollenflug Gefahrenindex (DWD), Ambrosia"},
-)
-
-
-# --- Luftqualitätsindex (UBA air quality) -------------------------------
-AQI_API_BASE: Final = "https://apps.mvvsmartcities.com/api"
-AQI_ACCOUNT_ID: Final = "5f6c5c377f1cff0011096a73"
-AQI_TOKEN: Final = "luftqualitaetsindex_mannheim"
-
-# One AQI device per measurement station. Each station entry holds the
-# entityId expected by the dashboarddata endpoint plus all four indicators
-# (LQI, PM10, PM2.5, NO2) with their tile pairings.
-AQI_STATIONS: Final = (
-    {
-        "key": "friedrichsring",
-        "name": "Mannheim Friedrichsring",
-        "entity_id": "33df4c51-c02e-4cb4-8372-36340e36329c",
-        "measurements": (
-            {"key": "lqi",  "timeseries_id": "ba078a34-c4ea-4413-a095-b6e528a7bfce", "tile_id": "cedcb9bd-43f8-412d-9065-a35e1039de48", "display_name": "UBA - Mannheim Friedrichsring, Luftqualitätsindex",     "digits": 2, "digits_field": "numDigits"},
-            {"key": "pm10", "timeseries_id": "6b578132-4720-43de-b6f7-815fede345d5", "tile_id": "9b5a71a3-1f5e-474b-9679-e512b183b715", "display_name": "UBA - Mannheim Nord, Feinstaub PM₁₀",                 "digits": 0, "digits_field": "numDigits"},
-            {"key": "pm25", "timeseries_id": "dae5ff37-89b3-4055-b170-441b20957fe9", "tile_id": "af753dcf-f714-4db1-aeb9-5f8026d9be25", "display_name": "UBA - Mannheim Friedrichsring, Feinstaub PM₂,₅",      "digits": 0, "digits_field": "numDigits"},
-            {"key": "no2",  "timeseries_id": "de25fb29-a688-4e02-9439-3fe047a717e2", "tile_id": "486286c3-5a13-489b-8657-39e735d43929", "display_name": "UBA - Mannheim Friedrichsring, Stickstoffdioxid NO₂", "digits": 0, "digits_field": "numDigits"},
-        ),
-    },
 )
 
 
