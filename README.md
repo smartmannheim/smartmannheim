@@ -2,7 +2,7 @@
 
 [![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://hacs.xyz)
 
-A Home Assistant integration for the public [Smart City Mannheim](https://smartmannheim.de/) data platform — climate stations, pollen forecast, air quality and the official DWD weather station, all directly in your smart home.
+A Home Assistant integration for the public [Smart City Mannheim](https://smartmannheim.de/) data platform — climate stations, pollen forecast and the official DWD weather station, all directly in your smart home.
 
 > **Note:** This is an independent, community-maintained project. It is not affiliated with, endorsed by or supported by Smart City Mannheim GmbH, the City of Mannheim or MVV. For questions about the data or the API itself, please contact the operators via [smartmannheim.de](https://smartmannheim.de/).
 
@@ -12,13 +12,12 @@ A Home Assistant integration for the public [Smart City Mannheim](https://smartm
 
 - **Climate measurement network** — via the [official Smart City Mannheim API](https://api.smartmannheim.de/doc). Pick any of the ~830 climate and wind sensors at ~440 locations: temperature, humidity, air pressure, dew point, irradiance, wind speed, gusts and direction. Sensors at the same location share one HA device with a GPS pin on the map.
 - **Pollenflug (DWD)** — 8 pollen species (alder, birch, hazel, ash, grasses, rye, mugwort, ragweed) with the official DWD danger index.
-- **Luftqualitätsindex (UBA)** — air-quality monitoring station at Mannheim Friedrichsring: LQI, PM₁₀, PM₂,₅, NO₂.
 - **Klimadaten DWD-Station Mannheim** — the official German Weather Service station: Temperature, Humidity, Wind speed, Precipitation.
 - **Catalog-aware** — bundled snapshot of the 211-station metadata catalog enriches devices with altitude (m NN), Local Climate Zone, commissioning date and per-sensor measurement heights (where the sensor is in the catalog).
 
-All three extra data sources (Pollen, AQI, DWD-Station) are **enabled by default** on a fresh install and can be toggled per-entry under *Configure → Zusätzliche Datenquellen*.
+Both extra data sources (Pollen, DWD-Station) are **enabled by default** on a fresh install and can be toggled per-entry under *Configure → Zusätzliche Datenquellen*.
 
-> **⚠️ Rate limit:** the official climate API allows **30 requests per hour**, and every selected sensor needs one request per update. Up to **5 sensors** update every 10 minutes; more sensors stretch the interval (see [Update interval](#update-interval)). A station with temperature *and* wind counts as **2 sensors**. Pollen, air quality and the DWD station are not affected.
+> **⚠️ Rate limit:** the official climate API allows **30 requests per hour**, and every selected sensor needs one request per update. Up to **5 sensors** update every 10 minutes; more sensors stretch the interval (see [Update interval](#update-interval)). A station with temperature *and* wind counts as **2 sensors**. Pollen and the DWD station are not affected.
 
 ---
 
@@ -51,7 +50,7 @@ All three extra data sources (Pollen, AQI, DWD-Station) are **enabled by default
 3. Select sensor(s). The list is sorted by distance from your home, and each entry shows code, type (*Klima* / *Wind*), street (if known) and distance, e.g. `0101-001-21 · Klima · 2,3 km`. Climate and wind sensors of one station are listed next to each other; pick both to get all values of that station.
 4. Add more sensors or finish. Every step shows how often your selection will update.
 
-That's it — pollen, air quality and the DWD-Station turn on automatically.
+That's it — pollen and the DWD-Station turn on automatically.
 
 ### Changing the selection later
 
@@ -60,9 +59,15 @@ That's it — pollen, air quality and the DWD-Station turn on automatically.
 | Option | What it does |
 |---|---|
 | *Sensoren suchen* / *Alle Sensoren anzeigen* | Search/select climate sensors exactly like first setup |
-| *Zusätzliche Datenquellen* | Toggle Pollenflug, Luftqualitätsindex and DWD-Station on/off |
+| *Zusätzliche Datenquellen* | Toggle Pollenflug and DWD-Station on/off |
 
 Deselected sensors and disabled data sources are removed together with their devices and entities. You can also deselect every sensor and keep only the extra data sources.
+
+### Air quality removed in 0.4.0
+
+Up to 0.3.6 the integration also offered the air-quality station Mannheim Friedrichsring (LQI, PM₁₀, PM₂,₅, NO₂). The Smart City Mannheim platform stopped providing these values in December 2026 and does not plan to resume ([#10](https://github.com/smartmannheim/smartmannheim/issues/10)), so 0.4.0 removes them. On the first start after the update the air-quality device and its entities are deleted, and a notice under **Settings → Repairs** explains why; remove the old entities from your automations and dashboards. Pollen, the DWD station and your climate sensors are not affected.
+
+The same station (`DEBW098`, id `299`) is still published by the Umweltbundesamt: see its [air data page](https://www.umweltbundesamt.de/daten/luft/luftdaten) and the API at `https://luftdaten.umweltbundesamt.de/api/air-data/v3/` (components `1` PM₁₀, `5` NO₂, `9` PM₂,₅).
 
 ### Upgrading from 0.2.x
 
@@ -129,17 +134,6 @@ The device card itself uses the catalog data too — model becomes e.g. `Klimame
 - `level` — German label (`keine`, `gering`, `mittel`, `hoch`…)
 - `level_raw` — the original value as returned by the API (so ranges aren't lost)
 
-### Luftqualität Mannheim Friedrichsring (single device)
-
-| Entity | Unit | Device class |
-|---|---|---|
-| Luftqualitätsindex | (1–5) | — (`level` attr: `sehr gut`/`gut`/`mäßig`/`schlecht`/`sehr schlecht`) |
-| Feinstaub PM₁₀ | µg/m³ | `pm10` |
-| Feinstaub PM₂,₅ | µg/m³ | `pm25` |
-| Stickstoffdioxid NO₂ | µg/m³ | `nitrogen_dioxide` |
-
-The values come from the Smart City Mannheim dashboard, which takes them over from the Umweltbundesamt (UBA). If that hand-over stalls, the entities go `unavailable` after a short grace period (see [When a data source stops](#when-a-data-source-stops)). The UBA publishes the same station directly as station `DEBW098` (id `299`) in its [air data API](https://www.umweltbundesamt.de/daten/luft/luftdaten), should you want to pull it in yourself, e.g. with a RESTful sensor; components `1` (PM₁₀), `5` (NO₂) and `9` (PM₂,₅).
-
 ### DWD-Station Mannheim (single device)
 
 | Entity | Unit | Device class |
@@ -157,7 +151,7 @@ The values come from the Smart City Mannheim dashboard, which takes them over fr
 ## Requirements
 
 - Home Assistant ≥ 2024.4.0
-- Internet connection (`api.smartmannheim.de` for climate sensors; `apps.mvvsmartcities.com` and `dashboard.mvvsmartcities.com` for pollen, air quality and the DWD station)
+- Internet connection (`api.smartmannheim.de` for climate sensors; `dashboard.mvvsmartcities.com` for pollen and the DWD station)
 - No credentials — all sources are publicly readable
 
 ---
@@ -177,11 +171,11 @@ The values come from the Smart City Mannheim dashboard, which takes them over fr
 
 The config and options flows show the interval for your current selection, each climate sensor exposes it as the `update_interval_min` attribute, and with more than 5 sensors a notice under **Settings → Repairs** explains the longer interval. The sensor list itself (limited to 4 calls per hour) is only fetched while you configure the integration and is cached for 15 minutes. Each Home Assistant restart or integration reload triggers one immediate update, so frequent restarts use up the hourly budget faster.
 
-**Pollen, air quality and the DWD station** come from the dashboard backends and update every **10 minutes** (`DEFAULT_SCAN_INTERVAL` in `const.py`), independent of the climate sensors. The backends only refresh every 10 minutes themselves. Turning Pollen off cuts 8 requests per cycle, AQI cuts 4, DWD cuts 5. Fan-out is capped at 4 concurrent requests.
+**Pollen and the DWD station** come from the dashboard backends and update every **10 minutes** (`DEFAULT_SCAN_INTERVAL` in `const.py`), independent of the climate sensors. The backends only refresh every 10 minutes themselves. Turning Pollen off cuts 8 requests per cycle, DWD cuts 5. Fan-out is capped at 4 concurrent requests.
 
 ### When a data source stops
 
-If a pollen, air-quality or DWD value stops arriving (fetch error, or the backend answers without a value), the log shows **one warning per series** and one info message once it is back. The last value is **kept for up to 3 hours** (`EXTRAS_KEEP_FOR` in `const.py`), so short gaps do not disturb automations; such a value carries a `kept_since` attribute. After that the entity goes `unavailable`, so a longer outage stays visible. *Niederschlag heute* is never kept past midnight. Kept values do not survive a Home Assistant restart.
+If a pollen or DWD value stops arriving (fetch error, or the backend answers without a value), the log shows **one warning per series** and one info message once it is back. The last value is **kept for up to 3 hours** (`EXTRAS_KEEP_FOR` in `const.py`), so short gaps do not disturb automations; such a value carries a `kept_since` attribute. After that the entity goes `unavailable`, so a longer outage stays visible. *Niederschlag heute* is never kept past midnight. Kept values do not survive a Home Assistant restart.
 
 ---
 
@@ -191,10 +185,9 @@ If a pollen, air-quality or DWD value stops arriving (fetch error, or the backen
 |---|---|---|---|
 | Climate sensors | `api.smartmannheim.de` ([docs](https://api.smartmannheim.de/doc)) | `GET /climate/sensors`, `GET /climate/measurements/{id}` | none (rate-limited) |
 | Pollenflug | `dashboard.mvvsmartcities.com` | `POST /api/timeseriesanalyticsindicator` | public dashboard token, accountId `62f26d3370b56edf0044eaf2` |
-| Luftqualitätsindex | `apps.mvvsmartcities.com` | `POST /api/dashboarddata` | public dashboard token, accountId `5f6c5c377f1cff0011096a73` |
 | DWD-Station Mannheim | `dashboard.mvvsmartcities.com` | `POST /api/timeseriesanalyticsindicator` | public dashboard token, accountId `6233165a7faac33eade2c539` |
 
-The climate API is official and documented. Pollen, air quality and the DWD station aren't part of it, so they still use the dashboard backends: each dashboard's public token (the same the public web app uses) is passed as the `id` query parameter and hardcoded in `const.py`. Those backends are **not officially documented** — the provider can change shape or revoke access at any time.
+The climate API is official and documented. Pollen and the DWD station aren't part of it, so they still use the dashboard backends: each dashboard's public token (the same the public web app uses) is passed as the `id` query parameter and hardcoded in `const.py`. Those backends are **not officially documented** — the provider can change shape or revoke access at any time.
 
 ---
 
@@ -218,4 +211,4 @@ The snapshot is static and was generated from the official Metadatenkatalog Klim
 
 MIT for the integration code.
 
-Data © Stadt Mannheim / Smart City Mannheim GmbH, provided under the [Data License Germany – Attribution – Version 2.0](https://www.govdata.de/dl-de/by-2-0). Air-quality data is from the *Umweltbundesamt*; pollen data is from the *Deutscher Wetterdienst*.
+Data © Stadt Mannheim / Smart City Mannheim GmbH, provided under the [Data License Germany – Attribution – Version 2.0](https://www.govdata.de/dl-de/by-2-0). Pollen and DWD-station data is from the *Deutscher Wetterdienst*.

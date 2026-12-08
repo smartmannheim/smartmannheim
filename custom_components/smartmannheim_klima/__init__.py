@@ -13,12 +13,11 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from . import metadata
 from .api import SmartMannheimClient
 from .const import (
-    AQI_STATIONS,
-    CONF_INCLUDE_AQI,
     CONF_INCLUDE_DWD,
     CONF_INCLUDE_POLLEN,
     DOMAIN,
     DWD_DEVICE_ID,
+    ISSUE_AIR_QUALITY_REMOVED,
     ISSUE_TOO_MANY_SENSORS,
     POLLEN_DEVICE_ID,
 )
@@ -45,17 +44,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         climate = ClimateCoordinator(hass, client, sensors)
         await climate.async_config_entry_first_refresh()
     else:
-        # Allowed: pollen / AQI / DWD still work without climate stations.
+        # Allowed: pollen / DWD still work without climate stations.
         _LOGGER.debug("No climate stations selected for %s", entry.title)
 
     extras: ExtrasCoordinator | None = None
-    flags = {key: option_flag(entry, key) for key in (CONF_INCLUDE_POLLEN, CONF_INCLUDE_AQI, CONF_INCLUDE_DWD)}
+    flags = {key: option_flag(entry, key) for key in (CONF_INCLUDE_POLLEN, CONF_INCLUDE_DWD)}
     if any(flags.values()):
         extras = ExtrasCoordinator(
             hass,
             client,
             include_pollen=flags[CONF_INCLUDE_POLLEN],
-            include_aqi=flags[CONF_INCLUDE_AQI],
             include_dwd=flags[CONF_INCLUDE_DWD],
         )
         await extras.async_config_entry_first_refresh()
@@ -111,8 +109,6 @@ def _remove_stale_devices(
     wanted = set(runtime.devices)
     if flags[CONF_INCLUDE_POLLEN]:
         wanted.add(POLLEN_DEVICE_ID)
-    if flags[CONF_INCLUDE_AQI]:
-        wanted.update(f"aqi_{s['key']}" for s in AQI_STATIONS)
     if flags[CONF_INCLUDE_DWD]:
         wanted.add(DWD_DEVICE_ID)
 
@@ -121,6 +117,26 @@ def _remove_stale_devices(
         ids = {ident for domain, ident in device.identifiers if domain == DOMAIN}
         if ids and not ids & wanted:
             dev_reg.async_remove_device(device.id)
+            if any(ident.startswith("aqi_") for ident in ids):
+                _report_air_quality_removed(hass)
+
+
+def _report_air_quality_removed(hass: HomeAssistant) -> None:
+    """Explain once why the air-quality device disappeared (0.4.0).
+
+    The device is only found on the first start after the update, so the
+    notice is persistent: it stays until the user dismisses it.
+    """
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        ISSUE_AIR_QUALITY_REMOVED,
+        is_fixable=False,
+        is_persistent=True,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key=ISSUE_AIR_QUALITY_REMOVED,
+        learn_more_url="https://github.com/smartmannheim/smartmannheim/issues/10",
+    )
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -132,8 +148,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Clean up the rate-limit notice when the integration is removed."""
+    """Clean up our repair notices when the integration is removed."""
     ir.async_delete_issue(hass, DOMAIN, ISSUE_TOO_MANY_SENSORS)
+    ir.async_delete_issue(hass, DOMAIN, ISSUE_AIR_QUALITY_REMOVED)
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:

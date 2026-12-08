@@ -25,7 +25,7 @@
       },
       "menu": {
         "title": "Weitere Sensoren hinzufügen?",
-        "description": "{selected_count} Sensoren insgesamt ausgewählt.\n\nMit {selected_count} Sensoren: Aktualisierung alle **{interval} Minuten**. Die offizielle API erlaubt 30 Anfragen pro Stunde – jeder Sensor braucht eine Anfrage pro Aktualisierung, also {max_sensors} Sensoren im 10-Minuten-Takt. Eine Station mit Temperatur und Wind zählt als 2 Sensoren.\n\nPollenflug, Luftqualität und DWD-Wetterstation sind standardmäßig aktiviert und können später unter „Konfigurieren“ angepasst werden.",
+        "description": "{selected_count} Sensoren insgesamt ausgewählt.\n\nMit {selected_count} Sensoren: Aktualisierung alle **{interval} Minuten**. Die offizielle API erlaubt 30 Anfragen pro Stunde – jeder Sensor braucht eine Anfrage pro Aktualisierung, also {max_sensors} Sensoren im 10-Minuten-Takt. Eine Station mit Temperatur und Wind zählt als 2 Sensoren.\n\nPollenflug und DWD-Wetterstation sind standardmäßig aktiviert und können später unter „Konfigurieren“ angepasst werden.",
         "menu_options": {
           "search_more": "Weitere suchen",
           "show_all_more": "Alle Sensoren anzeigen",
@@ -79,7 +79,6 @@
         "description": "Aktiviere zusätzliche Datenquellen aus dem Smart-Mannheim-Portal. Alle sind standardmäßig aktiviert.",
         "data": {
           "include_pollen": "Pollenflug (DWD)",
-          "include_aqi": "Luftqualitätsindex (UBA)",
           "include_dwd": "Klimadaten DWD-Station Mannheim"
         }
       }
@@ -157,18 +156,6 @@
       "pollen_ragweed": {
         "name": "Ambrosia"
       },
-      "aqi_lqi": {
-        "name": "Luftqualitätsindex"
-      },
-      "aqi_pm10": {
-        "name": "Feinstaub PM₁₀"
-      },
-      "aqi_pm25": {
-        "name": "Feinstaub PM₂,₅"
-      },
-      "aqi_no2": {
-        "name": "Stickstoffdioxid NO₂"
-      },
       "dwd_temperature": {
         "name": "Temperatur"
       },
@@ -189,7 +176,11 @@
   "issues": {
     "too_many_sensors": {
       "title": "Klimasensoren werden nur alle {interval} Minuten aktualisiert",
-      "description": "Du hast {count} Klimasensoren ausgewählt. Die offizielle Smart-City-Mannheim-API erlaubt 30 Anfragen pro Stunde, und jeder Sensor braucht eine Anfrage pro Aktualisierung. Deshalb werden die Werte nur alle {interval} Minuten statt alle 10 Minuten abgerufen.\n\nFür 10-Minuten-Aktualisierungen wähle höchstens {max_sensors} Sensoren unter Einstellungen → Geräte & Dienste → Smart City Mannheim → Konfigurieren. Pollenflug, Luftqualität und die DWD-Station sind davon nicht betroffen."
+      "description": "Du hast {count} Klimasensoren ausgewählt. Die offizielle Smart-City-Mannheim-API erlaubt 30 Anfragen pro Stunde, und jeder Sensor braucht eine Anfrage pro Aktualisierung. Deshalb werden die Werte nur alle {interval} Minuten statt alle 10 Minuten abgerufen.\n\nFür 10-Minuten-Aktualisierungen wähle höchstens {max_sensors} Sensoren unter Einstellungen → Geräte & Dienste → Smart City Mannheim → Konfigurieren. Pollenflug und die DWD-Station sind davon nicht betroffen."
+    },
+    "air_quality_removed": {
+      "title": "Luftqualitäts-Sensoren entfernt",
+      "description": "Das Gerät „Luftqualität Mannheim Friedrichsring“ und seine Sensoren wurden mit Version 0.4.0 entfernt. Die Smart-City-Mannheim-Plattform stellt diese Werte nicht mehr bereit und plant auch keine Wiederaufnahme, deshalb konnten die Sensoren keine Daten mehr anzeigen.\n\nPollenflug, die DWD-Station und deine Klimasensoren sind nicht betroffen. Falls du die alten Luftqualitäts-Entitäten noch in Automationen, Dashboards oder Skripten verwendest, entferne oder ersetze sie dort bitte.\n\nDu kannst diesen Hinweis ignorieren."
     }
   }
 }

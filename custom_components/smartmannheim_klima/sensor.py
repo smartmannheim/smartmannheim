@@ -1,4 +1,4 @@
-"""Sensor platform — climate stations + pollen + AQI + DWD station."""
+"""Sensor platform — climate stations + pollen + DWD station."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -28,7 +28,6 @@ from homeassistant.util import dt as dt_util
 
 from . import metadata
 from .const import (
-    AQI_STATIONS,
     DOMAIN,
     DWD_DEVICE_ID,
     POLLEN_DEVICE_ID,
@@ -36,10 +35,6 @@ from .const import (
 )
 from .coordinator import ClimateCoordinator, ExtrasCoordinator, RuntimeData
 from .official import location_key
-
-# µg/m³ has no first-class HA constant; use the literal the AQI cards expect.
-UG_PER_M3 = "µg/m³"
-
 
 # --- Official climate sensors -------------------------------------------
 # Keyed by the official API parameter name. The API declares no units;
@@ -186,71 +181,6 @@ POLLEN_SENSOR_TYPES: tuple[PollenSensorDescription, ...] = tuple(
 )
 
 
-# --- AQI (UBA Luftqualität) -------------------------------------------
-@dataclass(frozen=True, kw_only=True)
-class AqiSensorDescription(SensorEntityDescription):
-    measurement_key: str
-
-
-AQI_SENSOR_TYPES: tuple[AqiSensorDescription, ...] = (
-    AqiSensorDescription(
-        key="lqi",
-        measurement_key="lqi",
-        translation_key="aqi_lqi",
-        name="Luftqualitätsindex",
-        state_class=SensorStateClass.MEASUREMENT,
-        icon="mdi:weather-hazy",
-        suggested_display_precision=1,
-    ),
-    AqiSensorDescription(
-        key="pm10",
-        measurement_key="pm10",
-        translation_key="aqi_pm10",
-        name="Feinstaub PM₁₀",
-        device_class=SensorDeviceClass.PM10,
-        state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement=UG_PER_M3,
-        suggested_display_precision=0,
-    ),
-    AqiSensorDescription(
-        key="pm25",
-        measurement_key="pm25",
-        translation_key="aqi_pm25",
-        name="Feinstaub PM₂,₅",
-        device_class=SensorDeviceClass.PM25,
-        state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement=UG_PER_M3,
-        suggested_display_precision=0,
-    ),
-    AqiSensorDescription(
-        key="no2",
-        measurement_key="no2",
-        translation_key="aqi_no2",
-        name="Stickstoffdioxid NO₂",
-        device_class=SensorDeviceClass.NITROGEN_DIOXIDE,
-        state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement=UG_PER_M3,
-        suggested_display_precision=0,
-    ),
-)
-
-# Maps LQI integer band → German label, mirroring the dashboard's color scheme.
-LQI_LEVEL_LABELS = {
-    1: "sehr gut",
-    2: "gut",
-    3: "mäßig",
-    4: "schlecht",
-    5: "sehr schlecht",
-}
-
-
-def _lqi_label(value: float | None) -> str | None:
-    """German label for an LQI value; bands clamp to 1..5."""
-    if value is None:
-        return None
-    return LQI_LEVEL_LABELS.get(max(1, min(5, int(value))))
-
-
 # --- DWD (Klimadaten DWD-Station Mannheim) ----------------------------
 @dataclass(frozen=True, kw_only=True)
 class DwdSensorDescription(SensorEntityDescription):
@@ -340,10 +270,6 @@ async def async_setup_entry(
         if extras.include_pollen:
             for description in POLLEN_SENSOR_TYPES:
                 entities.append(PollenSensor(extras, description))
-        if extras.include_aqi:
-            for station in AQI_STATIONS:
-                for description in AQI_SENSOR_TYPES:
-                    entities.append(AqiSensor(extras, station, description))
         if extras.include_dwd:
             for description in DWD_SENSOR_TYPES:
                 entities.append(DwdSensor(extras, description))
@@ -506,63 +432,6 @@ class PollenSensor(CoordinatorEntity[ExtrasCoordinator], SensorEntity):
                 label = POLLEN_LEVEL_LABELS.get(value)
                 if label:
                     attrs["level"] = label
-        return attrs
-
-
-class AqiSensor(CoordinatorEntity[ExtrasCoordinator], SensorEntity):
-    """One UBA air-quality metric at one station."""
-
-    _attr_has_entity_name = True
-    entity_description: AqiSensorDescription
-
-    def __init__(
-        self,
-        coordinator: ExtrasCoordinator,
-        station: dict[str, Any],
-        description: AqiSensorDescription,
-    ) -> None:
-        super().__init__(coordinator)
-        self.entity_description = description
-        self._station_key: str = station["key"]
-        self._station_name: str = station["name"]
-        self._attr_unique_id = (
-            f"{DOMAIN}_aqi_{self._station_key}_{description.measurement_key}"
-        )
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"aqi_{self._station_key}")},
-            name=f"Luftqualität {self._station_name}",
-            manufacturer="Umweltbundesamt",
-            model="Luftqualitätsmessstation",
-            configuration_url="https://apps.mvvsmartcities.com/#/luftqualitaetsindex_mannheim",
-        )
-
-    def _reading(self) -> dict[str, Any] | None:
-        data = self.coordinator.data or {}
-        return ((data.get("aqi") or {}).get(self._station_key) or {}).get(
-            self.entity_description.measurement_key
-        )
-
-    @property
-    def available(self) -> bool:
-        if not super().available:
-            return False
-        reading = self._reading()
-        return reading is not None and reading.get("indicator") is not None
-
-    @property
-    def native_value(self) -> float | None:
-        reading = self._reading()
-        if reading is None:
-            return None
-        return _float_or_none(reading.get("indicator"))
-
-    @property
-    def extra_state_attributes(self) -> dict[str, Any]:
-        attrs = _timestamp_attr(self._reading())
-        if self.entity_description.measurement_key == "lqi":
-            label = _lqi_label(self.native_value)
-            if label:
-                attrs["level"] = label
         return attrs
 
 

@@ -14,7 +14,6 @@ from homeassistant.util import dt as dt_util
 
 from .api import SensorNotFoundError, SmartMannheimClient, SmartMannheimError
 from .const import (
-    AQI_STATIONS,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     DWD_SERIES,
@@ -119,13 +118,12 @@ class ClimateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
 
 class ExtrasCoordinator(DataUpdateCoordinator[dict[str, Any]]):
-    """Pollen / AQI / DWD-station indicators from the dashboard backends.
+    """Pollen / DWD-station indicators from the dashboard backends.
 
     Data shape::
 
         {
             "pollen":   { pollen_key: {...indicator...} | None },
-            "aqi":      { station_key: { meas_key: {...} | None } },
             "dwd":      { meas_key: {...} | None },
         }
 
@@ -138,7 +136,6 @@ class ExtrasCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         client: SmartMannheimClient,
         *,
         include_pollen: bool = True,
-        include_aqi: bool = True,
         include_dwd: bool = True,
     ) -> None:
         super().__init__(
@@ -149,7 +146,6 @@ class ExtrasCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         self.client = client
         self.include_pollen = include_pollen
-        self.include_aqi = include_aqi
         self.include_dwd = include_dwd
         self._failing: set[str] = set()
         # When each series last delivered a value (UTC), to expire kept ones.
@@ -240,17 +236,6 @@ class ExtrasCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 return series["key"], self._check(what, None, last, err)
             return series["key"], self._check(what, data, last)
 
-        async def fetch_aqi(
-            station: dict[str, Any], meas: dict[str, Any]
-        ) -> tuple[str, str, dict[str, Any] | None]:
-            what = f"AQI {station['key']}/{meas['key']}"
-            last = ((previous.get("aqi") or {}).get(station["key"]) or {}).get(meas["key"])
-            try:
-                data = await self.client.get_aqi_indicator(station["entity_id"], meas)
-            except SmartMannheimError as err:
-                return station["key"], meas["key"], self._check(what, None, last, err)
-            return station["key"], meas["key"], self._check(what, data, last)
-
         async def fetch_dwd(
             series: dict[str, Any],
         ) -> tuple[str, dict[str, Any] | None]:
@@ -269,23 +254,14 @@ class ExtrasCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             [guarded(fetch_pollen(s)) for s in POLLEN_SERIES]
             if self.include_pollen else []
         )
-        aqi_tasks = (
-            [
-                guarded(fetch_aqi(st, m))
-                for st in AQI_STATIONS
-                for m in st["measurements"]
-            ]
-            if self.include_aqi else []
-        )
         dwd_tasks = (
             [guarded(fetch_dwd(s)) for s in DWD_SERIES]
             if self.include_dwd else []
         )
 
         try:
-            pollen_results, aqi_results, dwd_results = await asyncio.gather(
+            pollen_results, dwd_results = await asyncio.gather(
                 asyncio.gather(*pollen_tasks),
-                asyncio.gather(*aqi_tasks),
                 asyncio.gather(*dwd_tasks),
             )
         except SmartMannheimError as err:
@@ -293,17 +269,10 @@ class ExtrasCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         pollen_out: dict[str, Any] = {key: data for key, data in pollen_results}
 
-        aqi_out: dict[str, dict[str, Any]] = {
-            s["key"]: {} for s in AQI_STATIONS
-        }
-        for station_key, meas_key, data in aqi_results:
-            aqi_out[station_key][meas_key] = data
-
         dwd_out: dict[str, Any] = {key: data for key, data in dwd_results}
 
         return {
             "pollen": pollen_out,
-            "aqi": aqi_out,
             "dwd": dwd_out,
         }
 

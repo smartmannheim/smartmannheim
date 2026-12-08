@@ -25,7 +25,7 @@
       },
       "menu": {
         "title": "Add more sensors?",
-        "description": "{selected_count} sensors selected in total.\n\nWith {selected_count} sensors: updates every **{interval} minutes**. The official API allows 30 requests per hour and every sensor needs one request per update, so {max_sensors} sensors fit a 10-minute interval. A station with temperature and wind counts as 2 sensors.\n\nPollen forecast, air quality and the DWD weather station are enabled by default and can be toggled later under \"Configure\".",
+        "description": "{selected_count} sensors selected in total.\n\nWith {selected_count} sensors: updates every **{interval} minutes**. The official API allows 30 requests per hour and every sensor needs one request per update, so {max_sensors} sensors fit a 10-minute interval. A station with temperature and wind counts as 2 sensors.\n\nPollen forecast and the DWD weather station are enabled by default and can be toggled later under \"Configure\".",
         "menu_options": {
           "search_more": "Search more",
           "show_all_more": "Show all sensors",
@@ -79,7 +79,6 @@
         "description": "Enable additional data sources from the Smart Mannheim portal. All are enabled by default.",
         "data": {
           "include_pollen": "Pollen forecast (DWD)",
-          "include_aqi": "Air quality index (UBA)",
           "include_dwd": "DWD weather station Mannheim"
         }
       }
@@ -157,18 +156,6 @@
       "pollen_ragweed": {
         "name": "Ragweed"
       },
-      "aqi_lqi": {
-        "name": "Air quality index"
-      },
-      "aqi_pm10": {
-        "name": "Particulate matter PM₁₀"
-      },
-      "aqi_pm25": {
-        "name": "Particulate matter PM₂,₅"
-      },
-      "aqi_no2": {
-        "name": "Nitrogen dioxide NO₂"
-      },
       "dwd_temperature": {
         "name": "Temperature"
       },
@@ -189,7 +176,11 @@
   "issues": {
     "too_many_sensors": {
       "title": "Climate sensors only update every {interval} minutes",
-      "description": "You selected {count} climate sensors. The official Smart City Mannheim API allows 30 requests per hour, and every sensor needs one request per update. So values are fetched every {interval} minutes instead of every 10 minutes.\n\nFor 10-minute updates, select at most {max_sensors} sensors under Settings → Devices & services → Smart City Mannheim → Configure. Pollen, air quality and the DWD station are not affected."
+      "description": "You selected {count} climate sensors. The official Smart City Mannheim API allows 30 requests per hour, and every sensor needs one request per update. So values are fetched every {interval} minutes instead of every 10 minutes.\n\nFor 10-minute updates, select at most {max_sensors} sensors under Settings → Devices & services → Smart City Mannheim → Configure. Pollen and the DWD station are not affected."
+    },
+    "air_quality_removed": {
+      "title": "Air quality sensors removed",
+      "description": "The air-quality device (Mannheim Friedrichsring) and its sensors were removed in version 0.4.0. The Smart City Mannheim platform has stopped providing these values and does not plan to resume, so the sensors could no longer show any data.\n\nPollen, the DWD station and your climate sensors are not affected. If you still use the old air-quality entities in automations, dashboards or scripts, please remove or replace them there.\n\nYou can dismiss this notice."
     }
   }
 }

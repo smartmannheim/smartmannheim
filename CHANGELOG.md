@@ -5,6 +5,19 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-08
+### Removed
+- The air-quality device Mannheim Friedrichsring (LQI, PM₁₀, PM₂,₅, NO₂)
+  and its *Luftqualitätsindex* option. The Smart City Mannheim platform
+  stopped providing these values on 2026-12-03 and does not plan to
+  resume (#10). On the first start after the update the device and its
+  entities are removed, and a repair notice explains why. Pollen, the DWD
+  station and the climate sensors are unaffected.
+
+### Changed
+- README points to the Umweltbundesamt air data API for anyone who wants
+  the same station directly.
+
 ## [0.3.6] - 2026-12-06
 ### Changed
 - Pollen / AQI / DWD values are kept for up to 3 hours when the backend

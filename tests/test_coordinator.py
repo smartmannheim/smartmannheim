@@ -17,7 +17,6 @@ from custom_components.smartmannheim_klima.api import (
     SmartMannheimError,
 )
 from custom_components.smartmannheim_klima.const import (
-    CONF_INCLUDE_AQI,
     CONF_INCLUDE_DWD,
     CONF_INCLUDE_POLLEN,
     CONF_STATIONS,
@@ -91,7 +90,7 @@ async def test_kept_values_expire(
         data={
             CONF_STATIONS: [THERMO],
             CONF_INCLUDE_POLLEN: False,
-            CONF_INCLUDE_AQI: False,
+            "include_aqi": False,  # left over from < 0.4.0
             CONF_INCLUDE_DWD: False,
         },
     )
