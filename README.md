@@ -69,6 +69,8 @@ Up to 0.3.6 the integration also offered the air-quality station Mannheim Friedr
 
 The same station (`DEBW098`, id `299`) is still published by the Umweltbundesamt: see its [air data page](https://www.umweltbundesamt.de/daten/luft/luftdaten) and the API at `https://luftdaten.umweltbundesamt.de/api/air-data/v3/` (components `1` PM₁₀, `5` NO₂, `9` PM₂,₅).
 
+To get these values back in Home Assistant, you can use the third-party integration [ha-Umweltbundesamt](https://github.com/dn5qMDW3/ha-Umweltbundesamt) (custom HACS repository). It creates one device per UBA station with PM₁₀, PM₂,₅, NO₂, O₃, SO₂, CO and an AQI sensor, and you can pick Mannheim Friedrichsring as its station. It is not part of this project and we have not tested it; report problems there.
+
 ### Upgrading from 0.2.x
 
 0.3.0 moves the climate stations from the dashboard backend to the official API. Existing installs are **migrated automatically** on the first start:
