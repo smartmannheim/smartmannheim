@@ -5,6 +5,11 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+### Changed
+- README points to the third-party integration ha-Umweltbundesamt as a
+  way to get the Friedrichsring air-quality values back.
+
 ## [0.4.0] - 2026-12-08
 ### Removed
 - The air-quality device Mannheim Friedrichsring (LQI, PM₁₀, PM₂,₅, NO₂)
