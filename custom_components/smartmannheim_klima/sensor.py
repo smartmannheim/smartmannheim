@@ -42,7 +42,8 @@ from .official import location_key
 # the old dashboard values 1:1 and is m/s: city sensors (~3 m high) read
 # 1.5-2.1 m/s (gusts ~4-5) while the DWD station mast read 3.1 m/s.
 # `minIrradiation` (bogus values around -1900) and `precipitationTick`
-# (undocumented, always 0) are deliberately not exposed.
+# (time of a rain event; only set when a MeteoRain gauge is attached to
+# the MeteoHelix, which no sensor in Mannheim has) are not exposed.
 def _temperature(key: str, translation_key: str, enabled: bool = True) -> SensorEntityDescription:
     return SensorEntityDescription(
         key=key,

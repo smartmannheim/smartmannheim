@@ -103,7 +103,7 @@ Entities are created from the parameters the API lists for the sensor type. Sens
 | Böenrichtung | ° | Wind | — |
 | Station location | GPS | — | ✅ (one `device_tracker` per location) |
 
-Disabled entities can be enabled in the device page; they cost no extra requests (one request returns all values of a sensor). The API's `minIrradiation` (implausible values) and `precipitationTick` (undocumented) are not exposed.
+Disabled entities can be enabled in the device page; they cost no extra requests (one request returns all values of a sensor). The API's `minIrradiation` (implausible values) and `precipitationTick` (time of a rain event, only used with an attached MeteoRain gauge, which no Mannheim sensor has) are not exposed.
 
 Wind speeds are reported in m/s (they match the old dashboard values 1:1, and the city sensors' readings fit the DWD station's mast measurement). Home Assistant shows them in your unit system's default (km/h for metric) unless you change the entity's display unit.
 
