@@ -53,6 +53,8 @@ class ClimateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.client = client
         self.sensors = sensors
         self._failing: set[str] = set()
+        # Sensors the API answered 404 for: removed or swapped hardware.
+        self.missing: set[str] = set()
 
     @property
     def max_age(self) -> timedelta:
@@ -60,8 +62,18 @@ class ClimateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return timedelta(minutes=max(60, 3 * self.interval_minutes))
 
     async def _async_update_data(self) -> dict[str, Any]:
+        results = await self._fetch_all(self.sensors, self.data or {})
+        if self.sensors and not any(results.values()) and self._failing - self.missing:
+            # Nothing fetched and nothing to keep (e.g. the first refresh).
+            # Sensors that are gone (404) don't count: setup must still
+            # finish so they can be replaced or reported.
+            raise UpdateFailed("No climate sensor could be fetched")
+        return results
+
+    async def _fetch_all(
+        self, sensors: list[dict[str, Any]], previous: dict[str, Any]
+    ) -> dict[str, Any]:
         sem = asyncio.Semaphore(_MAX_CONCURRENCY)
-        previous: dict[str, Any] = self.data or {}
 
         async def fetch(sensor: dict[str, Any]) -> tuple[str, Any]:
             sensor_id = sensor["sensorId"]
@@ -69,10 +81,12 @@ class ClimateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 try:
                     rows = await self.client.get_measurements(sensor_id)
                 except SensorNotFoundError:
+                    self.missing.add(sensor_id)
                     self._log_failure(sensor, "no longer exists in the official API (HTTP 404)")
                     return sensor_id, None
                 except SmartMannheimError as err:
                     return sensor_id, self._keep(sensor, previous, str(err))
+            self.missing.discard(sensor_id)
             values = latest_values(rows)
             if not values:
                 return sensor_id, self._keep(
@@ -81,11 +95,25 @@ class ClimateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._log_recovery(sensor)
             return sensor_id, values
 
-        results = dict(await asyncio.gather(*(fetch(s) for s in self.sensors)))
-        if self.sensors and not any(results.values()) and self._failing:
-            # Nothing fetched and nothing to keep (e.g. the first refresh).
-            raise UpdateFailed("No climate sensor could be fetched")
-        return results
+        return dict(await asyncio.gather(*(fetch(s) for s in sensors)))
+
+    async def async_swap_sensors(
+        self, sensors: list[dict[str, Any]], replacements: dict[str, dict[str, Any]]
+    ) -> None:
+        """Take over replacement sensors before any entity exists.
+
+        Only the new sensors are fetched, so a swap costs one request per
+        replaced sensor instead of a full refresh.
+        """
+        for old_id in replacements:
+            self.missing.discard(old_id)
+            self._failing.discard(old_id)
+        self.sensors = sensors
+        wanted = {s["sensorId"] for s in sensors}
+        fresh = {new["sensorId"]: new for new in replacements.values()}
+        data = {k: v for k, v in (self.data or {}).items() if k in wanted}
+        data.update(await self._fetch_all(list(fresh.values()), {}))
+        self.async_set_updated_data(data)
 
     def _keep(
         self, sensor: dict[str, Any], previous: dict[str, Any], reason: str

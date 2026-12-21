@@ -6,9 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [0.4.1] - 2026-12-21
+### Fixed
+- Climate sensors whose hardware was swapped are followed automatically.
+  The platform gives a swapped sensor a new id under the same name, and
+  the old id answers HTTP 404 for good, which left its entities
+  `unavailable` with a single log warning (six stations on 2026-12-14/18,
+  e.g. `0101-013-21`). On a 404 the integration now looks for a sensor
+  with the same name and kind within ~50 m and switches to it: entity IDs
+  and history stay, and a notification names the replaced sensors.
+  Without a successor a repair notice asks to select another sensor.
+- Setup no longer fails over and over when every selected sensor answers
+  404 (e.g. a single selected sensor that was swapped): it now finishes,
+  so the sensor can be replaced or reported.
+
 ### Changed
+- Sensor snapshot rebuilt from the current sensor list and dashboard:
+  829 sensors, addresses for new locations, and migration entries that
+  pointed to removed sensors fixed. Rebuilding now keeps earlier
+  addresses and still-valid migration entries.
 - README points to the third-party integration ha-Umweltbundesamt as a
-  way to get the Friedrichsring air-quality values back.
+  way to get the Friedrichsring air-quality values back, explains
+  replaced sensors, and notes which sensors the metadata catalog lacks.
 
 ## [0.4.0] - 2026-12-08
 ### Removed

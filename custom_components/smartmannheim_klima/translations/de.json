@@ -181,6 +181,10 @@
     "air_quality_removed": {
       "title": "Luftqualitäts-Sensoren entfernt",
       "description": "Das Gerät „Luftqualität Mannheim Friedrichsring“ und seine Sensoren wurden mit Version 0.4.0 entfernt. Die Smart-City-Mannheim-Plattform stellt diese Werte nicht mehr bereit und plant auch keine Wiederaufnahme, deshalb konnten die Sensoren keine Daten mehr anzeigen.\n\nPollenflug, die DWD-Station und deine Klimasensoren sind nicht betroffen. Falls du die alten Luftqualitäts-Entitäten noch in Automationen, Dashboards oder Skripten verwendest, entferne oder ersetze sie dort bitte.\n\nDu kannst diesen Hinweis ignorieren."
+    },
+    "sensor_removed": {
+      "title": "Klimasensor nicht mehr verfügbar",
+      "description": "Die offizielle API von Smart City Mannheim kennt diese ausgewählten Klimasensoren nicht mehr: {sensors}. Wahrscheinlich wurden sie abgebaut oder an anderer Stelle durch neue Messtechnik ersetzt; ein Nachfolger mit gleichem Namen in der Nähe wurde nicht gefunden. Ihre Entitäten bleiben nicht verfügbar.\n\nWähle andere Sensoren unter Einstellungen → Geräte & Dienste → Smart City Mannheim → Konfigurieren. Wenn du sie abwählst, verschwindet auch dieser Hinweis."
     }
   }
 }

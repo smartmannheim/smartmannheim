@@ -11,8 +11,13 @@ Usage::
 The snapshot holds:
   * the official sensor list (offline fallback for the 0.2 → 0.3 migration),
   * street addresses from the legacy dashboard, keyed by location (the
-    official API has none; they keep address search working),
+    official API has none; they keep address search working). Addresses
+    of the previous snapshot are kept: installs store the coordinates
+    they were set up with, so a sensor whose position shifted since then
+    would otherwise lose its address as device name,
   * ``legacy``: old dashboard ``locationId`` → official sensor per role.
+    Entries of the previous snapshot whose sensors still exist are kept,
+    so 0.2.x installs still migrate after the dashboard drops a location.
 """
 from __future__ import annotations
 
@@ -40,6 +45,12 @@ def main(sensors_path: str, dashboard_path: str) -> None:
     dashboard = json.loads(Path(dashboard_path).read_text(encoding="utf-8"))
     sensors = official.normalize_sensors(raw)
 
+    target = PKG / "sensor_snapshot.json"
+    previous_snapshot = (
+        json.loads(target.read_text(encoding="utf-8")) if target.exists() else {}
+    )
+    previous: dict[str, str] = previous_snapshot.get("addresses") or {}
+
     addresses: dict[str, str] = {}
     legacy: dict[str, dict[str, str | None]] = {}
     for st in dashboard:
@@ -51,6 +62,19 @@ def main(sensors_path: str, dashboard_path: str) -> None:
         roles = official.match_legacy_station(st.get("name"), coords, sensors)
         if any(roles.values()):
             legacy[st["locationId"]] = roles
+
+    kept = 0
+    for key, addr in previous.items():
+        if key not in addresses:
+            addresses[key] = addr
+            kept += 1
+    known = {s["sensorId"] for s in sensors}
+    kept_legacy = 0
+    for loc, roles in (previous_snapshot.get("legacy") or {}).items():
+        live = {kind: sid if sid in known else None for kind, sid in roles.items()}
+        if loc not in legacy and any(live.values()):
+            legacy[loc] = live
+            kept_legacy += 1
 
     out = {
         "generated_at": date.today().isoformat(),
@@ -71,14 +95,15 @@ def main(sensors_path: str, dashboard_path: str) -> None:
         "addresses": addresses,
         "legacy": legacy,
     }
-    target = PKG / "sensor_snapshot.json"
     target.write_text(
         json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n",
         encoding="utf-8",
     )
     unmatched = [st.get("name") for st in dashboard if st["locationId"] not in legacy]
-    print(f"{len(sensors)} sensors, {len(addresses)} addresses, "
-          f"{len(legacy)}/{len(dashboard)} legacy stations mapped -> {target}")
+    print(f"{len(sensors)} sensors, {len(addresses)} addresses ({kept} kept from the "
+          "previous snapshot), "
+          f"{len(legacy)} legacy stations mapped ({kept_legacy} kept, "
+          f"{len(dashboard)} on the dashboard) -> {target}")
     if unmatched:
         print("unmatched:", ", ".join(map(str, unmatched)))
 

@@ -157,3 +157,77 @@ def match_legacy_station(
                 )
 
     return {kind: (s["sensorId"] if s else None) for kind, s in roles.items()}
+
+
+def find_replacement(
+    old: dict[str, Any], available: list[dict[str, Any]]
+) -> dict[str, Any] | None:
+    """Sensor that took over from ``old`` after a hardware swap.
+
+    Swapped sensors keep their name but get a new id (e.g. ``0101-013-21``
+    in December 2026). A candidate must have the same name and kind and,
+    where both positions are known, stand within ~50 m: names are reused
+    elsewhere too (a new ``0101-016-21`` reports from another station).
+    """
+    name = short_name(old["name"]).upper()
+    kind = sensor_kind(old.get("params") or [])
+    old_coords = old.get("coordinates")
+    candidates = []
+    for sensor in available:
+        if sensor["sensorId"] == old["sensorId"]:
+            continue
+        if short_name(sensor["name"]).upper() != name:
+            continue
+        if sensor_kind(sensor["params"]) != kind:
+            continue
+        coords = sensor.get("coordinates")
+        if old_coords and coords:
+            dist = distance_m(old_coords, coords)
+            if dist > _MAX_MATCH_DISTANCE_M:
+                continue
+        elif old_coords or coords:
+            # One side has no position: can't tell where it stands.
+            continue
+        else:
+            dist = 0.0
+        candidates.append((dist, sensor))
+    if not candidates:
+        return None
+    return min(candidates, key=lambda c: (c[0], c[1]["sensorId"]))[1]
+
+
+def plan_replacements(
+    selected: list[dict[str, Any]],
+    missing: set[str],
+    available: list[dict[str, Any]],
+) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
+    """Replacements for selected sensors the API answers 404 for.
+
+    Returns ``(replacements, unresolved)``: ``{old sensorId: new sensor}``
+    and the missing sensors without a successor. A sensor that is still
+    in the list despite a 404 counts as neither: that is a hiccup.
+    """
+    listed = {s["sensorId"] for s in available}
+    replacements: dict[str, dict[str, Any]] = {}
+    unresolved: list[dict[str, Any]] = []
+    for sensor in selected:
+        sensor_id = sensor["sensorId"]
+        if sensor_id not in missing or sensor_id in listed:
+            continue
+        new = find_replacement(sensor, available)
+        if new is None:
+            unresolved.append(sensor)
+        else:
+            replacements[sensor_id] = new
+    return replacements, unresolved
+
+
+def apply_replacements(
+    selected: list[dict[str, Any]], replacements: dict[str, dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """The selection with replaced sensors swapped in, without duplicates."""
+    out: dict[str, dict[str, Any]] = {}
+    for sensor in selected:
+        new = replacements.get(sensor["sensorId"], sensor)
+        out.setdefault(new["sensorId"], new)
+    return list(out.values())
