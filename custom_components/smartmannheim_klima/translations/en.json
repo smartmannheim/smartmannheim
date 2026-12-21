@@ -181,6 +181,10 @@
     "air_quality_removed": {
       "title": "Air quality sensors removed",
       "description": "The air-quality device (Mannheim Friedrichsring) and its sensors were removed in version 0.4.0. The Smart City Mannheim platform has stopped providing these values and does not plan to resume, so the sensors could no longer show any data.\n\nPollen, the DWD station and your climate sensors are not affected. If you still use the old air-quality entities in automations, dashboards or scripts, please remove or replace them there.\n\nYou can dismiss this notice."
+    },
+    "sensor_removed": {
+      "title": "Climate sensor no longer available",
+      "description": "The official Smart City Mannheim API no longer knows these selected climate sensors: {sensors}. They were probably removed or swapped for new hardware at another spot, and no successor with the same name was found nearby. Their entities stay unavailable.\n\nSelect other sensors under Settings → Devices & services → Smart City Mannheim → Configure. Deselecting them also removes this notice."
     }
   }
 }

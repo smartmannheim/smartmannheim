@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -25,6 +26,7 @@ from .coordinator import ClimateCoordinator, ExtrasCoordinator, RuntimeData
 from .helpers import async_get_snapshot, get_stations, location_devices, option_flag
 from .migration import async_migrate_entry  # noqa: F401  (HA looks it up here)
 from .official import SENSORS_AT_MIN_INTERVAL, climate_interval_minutes
+from .replacement import async_resolve_missing, remove_issue
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -40,9 +42,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     sensors = get_stations(entry)
     climate: ClimateCoordinator | None = None
+    checked: set[str] = set()
     if sensors:
         climate = ClimateCoordinator(hass, client, sensors)
         await climate.async_config_entry_first_refresh()
+        sensors, checked = await _async_follow_replacements(hass, entry, client, climate)
     else:
         # Allowed: pollen / DWD still work without climate stations.
         _LOGGER.debug("No climate stations selected for %s", entry.title)
@@ -72,7 +76,71 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # devices; removing a device also removes the entities still on it.
     _remove_stale_devices(hass, entry, runtime, flags)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
+    if climate is not None:
+        _watch_missing(hass, entry, client, climate, checked)
     return True
+
+
+async def _async_follow_replacements(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    client: SmartMannheimClient,
+    climate: ClimateCoordinator,
+) -> tuple[list[dict[str, Any]], set[str]]:
+    """Switch to successors of swapped sensors before entities exist.
+
+    Runs before the update listener is registered, so changing the entry
+    here does not reload it. Returns the selection and the missing sensor
+    ids that were replaced or reported.
+    """
+    missing = set(climate.missing)
+    if not missing:
+        remove_issue(hass, entry)
+        return climate.sensors, set()
+    result = await async_resolve_missing(hass, entry, client, climate.sensors, missing)
+    if result is None:
+        return climate.sensors, set()
+    if result.replacements:
+        await climate.async_swap_sensors(result.sensors, result.replacements)
+    return climate.sensors, result.settled
+
+
+def _watch_missing(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    client: SmartMannheimClient,
+    climate: ClimateCoordinator,
+    checked: set[str],
+) -> None:
+    """Check sensors that start answering 404 while running.
+
+    A replacement updates the entry, and its update listener reloads it.
+    A missing sensor is settled once replaced or reported; until then
+    (sensor list unreachable, or still listed despite the 404) it is
+    checked again on later updates. The list is cached for 15 minutes.
+    """
+    running = False
+
+    async def _resolve(missing: set[str]) -> None:
+        nonlocal running
+        try:
+            result = await async_resolve_missing(hass, entry, client, climate.sensors, missing)
+        finally:
+            running = False
+        if result is not None:
+            checked.update(result.settled)
+
+    @callback
+    def _on_update() -> None:
+        nonlocal running
+        if running or not climate.missing - checked:
+            return
+        running = True
+        entry.async_create_background_task(
+            hass, _resolve(set(climate.missing)), f"{DOMAIN} replaced sensors"
+        )
+
+    entry.async_on_unload(climate.async_add_listener(_on_update))
 
 
 def _update_rate_limit_issue(hass: HomeAssistant, sensor_count: int) -> None:
@@ -151,6 +219,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Clean up our repair notices when the integration is removed."""
     ir.async_delete_issue(hass, DOMAIN, ISSUE_TOO_MANY_SENSORS)
     ir.async_delete_issue(hass, DOMAIN, ISSUE_AIR_QUALITY_REMOVED)
+    remove_issue(hass, entry)
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:

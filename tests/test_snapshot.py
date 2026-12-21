@@ -29,3 +29,10 @@ def test_snapshot_covers_dashboard_stations():
         "climate": "0004A30B00F72EED",
         "wind": "0004A30B00F79967",
     }
+
+
+def test_snapshot_addresses_are_usable():
+    """The old dashboard fills gaps with a literal "undefined"."""
+    addresses = json.loads(SNAPSHOT.read_text(encoding="utf-8"))["addresses"]
+    assert addresses
+    assert not [a for a in addresses.values() if "undefined" in a.lower() or not a.strip()]

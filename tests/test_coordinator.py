@@ -66,11 +66,14 @@ async def test_empty_response_keeps_last_values(hass: HomeAssistant) -> None:
 
 
 async def test_not_found_gives_none(hass: HomeAssistant) -> None:
-    coordinator = _coordinator(hass, [ROWS, SensorNotFoundError("gone")])
+    coordinator = _coordinator(hass, [ROWS, SensorNotFoundError("gone"), ROWS])
     coordinator.data = await coordinator._async_update_data()
-    with pytest.raises(UpdateFailed):
-        # The only sensor is gone and nothing else was fetched.
-        await coordinator._async_update_data()
+    # A sensor that is gone is not an update failure: setup has to finish
+    # so it can be replaced or reported (even if it is the only one).
+    assert await coordinator._async_update_data() == {SID: None}
+    assert coordinator.missing == {SID}
+    await coordinator._async_update_data()
+    assert coordinator.missing == set()
 
 
 async def test_first_refresh_all_failed(hass: HomeAssistant) -> None:

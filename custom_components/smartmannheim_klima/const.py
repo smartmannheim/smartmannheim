@@ -30,6 +30,8 @@ EXTRAS_KEEP_FOR: Final = timedelta(hours=3)
 REQUEST_TIMEOUT: Final = 30
 
 ISSUE_TOO_MANY_SENSORS: Final = "too_many_sensors"
+# A selected sensor answers 404 and has no successor; suffixed with the entry id.
+ISSUE_SENSOR_REMOVED: Final = "sensor_removed"
 # Shown once to installs that still had the air-quality device (removed in 0.4.0).
 ISSUE_AIR_QUALITY_REMOVED: Final = "air_quality_removed"
 
