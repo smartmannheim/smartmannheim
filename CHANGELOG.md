@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with the same name and kind within ~50 m and switches to it: entity IDs
   and history stay, and a notification names the replaced sensors.
   Without a successor a repair notice asks to select another sensor.
+- Locations for which the old dashboard has no address showed
+  `undefined undefined, undefined undefined` in the sensor list and as
+  device name (20 locations). They now fall back to the sensor codes.
 - Setup no longer fails over and over when every selected sensor answers
   404 (e.g. a single selected sensor that was swapped): it now finishes,
   so the sensor can be replaced or reported.
@@ -26,6 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   829 sensors, addresses for new locations, and migration entries that
   pointed to removed sensors fixed. Rebuilding now keeps earlier
   addresses and still-valid migration entries.
+- 26 more locations get a street address, taken from the device list of
+  the new climate dashboard where the old dashboard has none. Existing
+  addresses are not changed. Locations still without an address keep
+  showing the sensor codes until the new metadata catalog is out.
 - README points to the third-party integration ha-Umweltbundesamt as a
   way to get the Friedrichsring air-quality values back, explains
   replaced sensors, and notes which sensors the metadata catalog lacks.
