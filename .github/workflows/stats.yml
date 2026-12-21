@@ -1,0 +1,56 @@
+name: Usage statistics
+
+# Weekly snapshot of Home Assistant Analytics installs, stars and GitHub
+# traffic (which GitHub keeps for 14 days only). The CSV files live on
+# the `stats` branch, so main and the HACS releases stay untouched.
+#
+# GitHub traffic needs the repository secret STATS_TOKEN: a fine-grained
+# token for this repository with "Administration: read" (or a classic
+# token with `repo`). Without it, traffic is skipped.
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: stats
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Check out stats branch
+        run: |
+          if git fetch --depth=1 origin stats; then
+            git worktree add -B stats stats-data FETCH_HEAD
+          else
+            git worktree add --orphan -b stats stats-data
+          fi
+
+      - name: Collect
+        env:
+          STATS_TOKEN: ${{ secrets.STATS_TOKEN }}
+        run: python scripts/collect_stats.py stats-data
+
+      - name: Commit
+        working-directory: stats-data
+        run: |
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes"
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "stats: $(date -u +%F)"
+          git push origin stats
